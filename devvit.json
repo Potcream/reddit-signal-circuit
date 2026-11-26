@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "signal-circuit-daily",
+  "name": "signal-circuit",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -30,7 +30,12 @@
   },
   "permissions": {
     "reddit": {
-      "asUser": ["SUBMIT_COMMENT"]
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
     }
+  },
+  "dev": {
+    "subreddit": "signal_circuit_dev2"
   }
 }

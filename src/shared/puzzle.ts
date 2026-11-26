@@ -36,7 +36,7 @@ export interface DailyPuzzle {
   puzzleNumber: number; // Days since 2026-11-11 launch epoch
   size: number;         // 5 (Mon-Thu) or 6 (Fri-Sun)
   difficulty: 'Standard' | 'Weekend Overclock';
-  par: number;          // Exact minimum clockwise quarter-turns to reach solved state
+  par: number;          // Clockwise quarter-turns to reach the reference solution (alternate routes may beat it)
   sourceIdx: number;
   targetIndices: number[];
   tiles: Tile[];
@@ -178,7 +178,7 @@ export function generateDailyPuzzle(dateKey: string): DailyPuzzle {
   }
   const targetSet = new Set(targetIndices);
 
-  // 3. Build tiles and deterministically scramble rotatable tiles while counting exact Par turns
+  // 3. Build tiles and deterministically scramble rotatable tiles while counting reference-solution Par turns
   const tiles: Tile[] = [];
   let par = 0;
 
@@ -317,5 +317,5 @@ export function buildShareText(
     `Moves: ${moves} (Par ${puzzle.par}) | Streak: ${streak}🔥`,
     '',
     ...rows,
-  ].join('\n');
+  ].join('  \n'); // trailing double space = Markdown line break in Reddit comments
 }

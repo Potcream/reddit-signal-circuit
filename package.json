@@ -15,7 +15,7 @@
     "deploy": "devvit upload && devvit install"
   },
   "dependencies": {
-    "@devvit/web": "^0.12.0",
+    "@devvit/web": "^0.15.6",
     "express": "^5.1.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
@@ -26,7 +26,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.3.4",
-    "devvit": "^0.12.0",
+    "devvit": "^0.15.6",
     "esbuild": "^0.25.0",
     "typescript": "^5.8.0",
     "vite": "^6.2.0"

@@ -2,7 +2,7 @@
 
 **Signal Circuit** is a bite-sized daily circuit-routing puzzle built on **Reddit's Developer Platform (Devvit Web)** for **Reddit's Game of the Day Hackathon**.
 
-Every day at `00:00 UTC`, every Redditor receives the exact same deterministic circuit grid (5×5 **Standard** Monday–Thursday, 6×6 **Weekend Overclock** Friday–Sunday). Rotate conduits to route power from the central **⚡ Power Source** to every **🟢 Signal Node**, beat the mathematically exact **Par**, keep your daily streak alive, and post a **spoiler-free emoji grid** straight to the Reddit comment thread.
+Every day at `00:00 UTC`, every Redditor receives the exact same deterministic circuit grid (5×5 **Standard** Monday–Thursday, 6×6 **Weekend Overclock** Friday–Sunday). Rotate conduits to route power from the central **⚡ Power Source** to every **🟢 Signal Node**, beat **Par**, keep your daily streak alive, and post a **spoiler-free emoji grid** straight to the Reddit comment thread.
 
 ---
 
@@ -10,7 +10,7 @@ Every day at `00:00 UTC`, every Redditor receives the exact same deterministic c
 
 1. **Tap / Click** any conduit tile to rotate it **90° clockwise** (right-click rotates counter-clockwise).
 2. Watch energy flow in real time from the central **⚡ Source** through connected conduits.
-3. Energize **all Signal Nodes** in as few moves as possible — aim for **Par** (exact minimum turns).
+3. Energize **all Signal Nodes** in as few moves as possible — aim for **Par** (the quarter-turns needed to reach the reference solution — clever alternate routes can beat it).
 4. Once solved, click **Post Grid to Comments** to share your spoiler-free emoji grid and compare moves with your subreddit's daily average and Par rate.
 5. Want more? Use **← Prev Day** to play previous daily puzzles from the archive.
 
@@ -19,7 +19,7 @@ Every day at `00:00 UTC`, every Redditor receives the exact same deterministic c
 ## Key Features
 
 - **Intuitive Zero-Friction Onboarding**: Launches straight into today's interactive board with contextual 1-line status prompts — no walls of text or modal clutter.
-- **Mathematically Calibrated Daily Content**: Deterministic Mulberry32 PRNG + spanning-tree generator (`src/shared/puzzle.ts`) guarantees 100% solvability, non-trivial scrambles, exact analytical Par, and a weekday/weekend difficulty curve — verified across 365 consecutive days by automated tests (`npm test`).
+- **Mathematically Calibrated Daily Content**: Deterministic Mulberry32 PRNG + spanning-tree generator (`src/shared/puzzle.ts`) guarantees 100% solvability, non-trivial scrambles, a reference-solution Par, and a weekday/weekend difficulty curve — verified across 365 consecutive days by automated tests (`npm test`).
 - **Server-Verified Anti-Cheat & Community Stats**: Express backend (`src/server/index.ts`) re-validates submitted board rotations before recording streaks, subreddit solve counts, average moves, and Par completion rate in Devvit Redis.
 - **Native Reddit Community Loop**: One-click spoiler-free emoji comment sharing (`reddit.submitComment`) and moderator menu action (`Post Today's Signal Circuit`) via `devvit.json`.
 
