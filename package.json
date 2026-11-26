@@ -1,0 +1,34 @@
+{
+  "name": "signal-circuit-daily",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Signal Circuit — Daily logic circuit routing puzzle for Reddit (Devvit Web)",
+  "license": "MIT",
+  "scripts": {
+    "dev": "devvit playtest",
+    "build": "npm run build:client && npm run build:server",
+    "build:client": "vite build",
+    "build:server": "esbuild src/server/index.ts --bundle --platform=node --format=cjs --outfile=dist/server/index.cjs",
+    "test": "node --test tests/puzzle.test.mjs",
+    "upload": "devvit upload",
+    "deploy": "devvit upload && devvit install"
+  },
+  "dependencies": {
+    "@devvit/web": "^0.12.0",
+    "express": "^5.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "devvit": "^0.12.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0"
+  }
+}

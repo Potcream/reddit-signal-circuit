@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Signal Circuit — Standalone Playable Preview</title>
+<style>
+  :root { --bg:#0b1120; --card:#111827; --cell:#1e293b; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --orange:#ff4500; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:radial-gradient(circle at top,#172554 0%,var(--bg) 65%); color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; }
+  .app { width:100%; max-width:500px; display:flex; flex-direction:column; gap:12px; }
+  header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  h1 { margin:0; font-size:1.25rem; display:flex; align-items:center; gap:6px; }
+  .pill { background:var(--orange); color:#fff; border-radius:999px; font-size:0.78rem; padding:2px 8px; }
+  .sub { margin:2px 0 0; font-size:0.8rem; color:var(--muted); }
+  .stats { display:flex; gap:8px; }
+  .stat { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:4px 10px; text-align:center; min-width:58px; }
+  .stat span { display:block; font-size:0.68rem; text-transform:uppercase; color:var(--muted); }
+  .banner { background:rgba(15,23,42,0.85); border:1px solid var(--border); border-radius:10px; padding:8px 12px; font-size:0.84rem; text-align:center; }
+  .board { width:100%; max-width:420px; margin:0 auto; display:grid; gap:6px; background:rgba(15,23,42,0.9); border:1px solid var(--border); border-radius:14px; padding:10px; }
+  .cell { aspect-ratio:1/1; background:var(--cell); border:1px solid #334155; border-radius:10px; padding:0; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:transform 100ms,border-color 140ms,background 140ms; }
+  .cell.rot:hover:not(:disabled) { border-color:var(--accent); background:#273549; }
+  .cell.rot:active:not(:disabled) { transform:scale(0.94); }
+  .cell.powered { border-color:rgba(56,189,248,0.65); background:#0f253f; }
+  .cell.empty { background:rgba(15,23,42,0.45); border-style:dashed; border-color:#1e293b; cursor:default; }
+  .controls { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; }
+  .btn { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 14px; font-size:0.85rem; font-weight:600; cursor:pointer; }
+  .btn.primary { background:var(--orange); border-color:var(--orange); color:#fff; }
+  .share { margin:0; background:#020617; border:1px solid var(--border); border-radius:10px; padding:10px; font-size:0.82rem; text-align:center; white-space:pre-wrap; display:none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>⚡ Signal Circuit <span class="pill" id="pnum">#1</span></h1>
+      <p class="sub" id="psub"></p>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Nodes</span><strong id="snodes">0/0</strong></div>
+      <div class="stat"><span>Moves</span><strong id="smoves">0</strong></div>
+      <div class="stat"><span>Par</span><strong id="spar">0</strong></div>
+    </div>
+  </header>
+  <div class="banner" id="banner">Tap any conduit tile to rotate 90° clockwise (right-click counter-clockwise).</div>
+  <div class="board" id="board"></div>
+  <div class="controls">
+    <button class="btn" id="btnReset">Reset</button>
+    <button class="btn" id="btnPrev">← Prev Day</button>
+    <button class="btn" id="btnToday">Today</button>
+    <button class="btn primary" id="btnCopy" style="display:none">Copy Emoji Grid</button>
+  </div>
+  <pre class="share" id="share"></pre>
+</div>
+<script>
+const DIR_N=1, DIR_E=2, DIR_S=4, DIR_W=8;
+const DIRS=[{bit:1,opp:4,dr:-1,dc:0},{bit:2,opp:8,dr:0,dc:1},{bit:4,opp:1,dr:1,dc:0},{bit:8,opp:2,dr:0,dc:-1}];
+function rotMask(m,s){let k=((s%4)+4)%4;m&=15;for(let i=0;i<k;i++){m=((m&1)?2:0)|((m&2)?4:0)|((m&4)?8:0)|((m&8)?1:0);}return m;}
+function classify(m){m&=15;if(!m)return{kind:'empty',base:0,rot:0};if(m===15)return{kind:'cross',base:15,rot:0};const T=[['end',1],['straight',5],['corner',3],['tee',11]];for(const[k,b]of T)for(let r=0;r<4;r++)if(rotMask(b,r)===m)return{kind:k,base:b,rot:r};return{kind:'empty',base:0,rot:0};}
+function hash(s){let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6d2b79f5)>>>0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+function utcKey(d=new Date()){return d.toISOString().slice(0,10);}
+function shiftKey(k,dd){const[y,m,d]=k.split('-').map(Number);return utcKey(new Date(Date.UTC(y,m-1,d+dd)));}
+function minTurns(b,c,t){for(let s=0;s<4;s++)if(rotMask(b,c+s)===t)return s;return 0;}
+function gen(dateKey){
+  const[y,m,d]=dateKey.split('-').map(Number);const dow=new Date(Date.UTC(y,m-1,d)).getUTCDay();
+  const wk=(dow===0||dow===5||dow===6), size=wk?6:5, rand=rng(hash('signal-circuit-v1:'+dateKey));
+  const total=size*size, src=Math.floor(size/2)*size+Math.floor(size/2);
+  const masks=Array(total).fill(0), vis=new Set([src]), fr=[src], goal=Math.floor(total*0.78);
+  while(vis.size<goal&&fr.length){
+    const pi=rand()<0.65?fr.length-1:Math.floor(rand()*fr.length), cur=fr[pi], r=Math.floor(cur/size), c=cur%size;
+    const cand=DIRS.filter(x=>{const nr=r+x.dr,nc=c+x.dc;return nr>=0&&nr<size&&nc>=0&&nc<size&&!vis.has(nr*size+nc);});
+    if(!cand.length){fr.splice(pi,1);continue;}
+    const ch=cand[Math.floor(rand()*cand.length)], nxt=(r+ch.dr)*size+(c+ch.dc);
+    masks[cur]|=ch.bit;masks[nxt]|=ch.opp;vis.add(nxt);fr.push(nxt);
+  }
+  const leaves=[];for(let i=0;i<total;i++){if(i===src)continue;const deg=((masks[i]&1)?1:0)+((masks[i]&2)?1:0)+((masks[i]&4)?1:0)+((masks[i]&8)?1:0);if(deg===1)leaves.push(i);}
+  const targets=leaves.slice(0,wk?5:4);for(const i of vis){if(targets.length>=3)break;if(i!==src&&!targets.includes(i))targets.push(i);}
+  const tset=new Set(targets), tiles=[];let par=0;
+  for(let i=0;i<total;i++){
+    const cl=classify(masks[i]), isSource=i===src, isTarget=tset.has(i), locked=cl.kind==='empty'||cl.kind==='cross'||isSource;
+    let sr=cl.rot;
+    if(!locked){const per=cl.kind==='straight'?2:4;if(rand()<0.78)sr=(cl.rot+1+Math.floor(rand()*(per-1)))%4;par+=minTurns(cl.base,sr,masks[i]);}
+    tiles.push({kind:cl.kind,base:cl.base,rot:sr,solvedRot:cl.rot,isSource,isTarget,locked});
+  }
+  if(par===0){const t=tiles.find(x=>!x.locked);if(t){t.rot=(t.rot+1)%4;par=minTurns(t.base,t.rot,rotMask(t.base,t.solvedRot));}}
+  const num=Math.max(1,Math.floor((Date.UTC(y,m-1,d)-Date.UTC(2026,10,11))/86400000)+1);
+  return {dateKey,num,size,diff:wk?'Weekend Overclock':'Standard',par,src,targets,tiles};
+}
+function evalBoard(p,rots){
+  const pow=new Set([p.src]), q=[p.src];
+  while(q.length){
+    const cur=q.shift(), cm=rotMask(p.tiles[cur].base,rots[cur]), r=Math.floor(cur/p.size), c=cur%p.size;
+    for(const d of DIRS){if(!(cm&d.bit))continue;const nr=r+d.dr,nc=c+d.dc;if(nr<0||nr>=p.size||nc<0||nc>=p.size)continue;const nxt=nr*p.size+nc;if(pow.has(nxt))continue;if(rotMask(p.tiles[nxt].base,rots[nxt])&d.opp){pow.add(nxt);q.push(nxt);}}
+  }
+  const pt=p.targets.filter(i=>pow.has(i)).length;
+  return {pow,pt,tot:p.targets.length,solved:pt===p.targets.length};
+}
+let curKey=utcKey(), puzzle, rots, moves=0, shareStr='';
+function load(k){curKey=k;puzzle=gen(k);rots=puzzle.tiles.map(t=>t.rot);moves=0;shareStr='';document.getElementById('share').style.display='none';document.getElementById('btnCopy').style.display='none';document.getElementById('banner').textContent='Tap any conduit tile to rotate 90° clockwise (right-click counter-clockwise).';render();}
+function svgTile(m,pow,src,tgt){
+  const col=pow?'#38bdf8':'#475569';
+  return `<svg viewBox="0 0 100 100" style="width:100%;height:100%;filter:${pow?'drop-shadow(0 0 6px rgba(56,189,248,0.85))':'none'}">
+    ${(m&1)?`<line x1="50" y1="50" x2="50" y2="0" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`:''}
+    ${(m&2)?`<line x1="50" y1="50" x2="100" y2="50" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`:''}
+    ${(m&4)?`<line x1="50" y1="50" x2="50" y2="100" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`:''}
+    ${(m&8)?`<line x1="50" y1="50" x2="0" y2="50" stroke="${col}" stroke-width="14" stroke-linecap="round"/>`:''}
+    ${m?`<circle cx="50" cy="50" r="9" fill="${col}"/>`:''}
+    ${src?`<circle cx="50" cy="50" r="24" fill="#0f172a" stroke="#f59e0b" stroke-width="6"/><text x="50" y="59" text-anchor="middle" font-size="26" fill="#fbbf24">⚡</text>`:''}
+    ${tgt?`<circle cx="50" cy="50" r="22" fill="${pow?'#064e3b':'#1e293b'}" stroke="${pow?'#34d399':'#94a3b8'}" stroke-width="6"/><circle cx="50" cy="50" r="9" fill="${pow?'#34d399':'#64748b'}"/>`:''}
+  </svg>`;
+}
+function render(){
+  const st=evalBoard(puzzle,rots);
+  document.getElementById('pnum').textContent='#'+puzzle.num;
+  document.getElementById('psub').textContent=`${puzzle.dateKey} · ${puzzle.diff} (${puzzle.size}×${puzzle.size})`;
+  document.getElementById('snodes').textContent=`${st.pt}/${st.tot}`;
+  document.getElementById('smoves').textContent=moves;
+  document.getElementById('spar').textContent=puzzle.par;
+  const b=document.getElementById('board');
+  b.style.gridTemplateColumns=`repeat(${puzzle.size},minmax(0,1fr))`;
+  b.innerHTML='';
+  puzzle.tiles.forEach((t,idx)=>{
+    const btn=document.createElement('button');
+    const pow=st.pow.has(idx);
+    btn.className=`cell ${t.locked?'':'rot'} ${pow?'powered':''} ${t.kind==='empty'?'empty':''}`;
+    btn.disabled=t.locked||st.solved;
+    if(t.kind!=='empty')btn.innerHTML=svgTile(rotMask(t.base,rots[idx]),pow,t.isSource,t.isTarget);
+    btn.onclick=()=>{if(!t.locked&&!st.solved){rots[idx]=(rots[idx]+1)%4;moves++;render();}};
+    btn.oncontextmenu=(e)=>{e.preventDefault();if(!t.locked&&!st.solved){rots[idx]=(rots[idx]+3)%4;moves++;render();}};
+    b.appendChild(btn);
+  });
+  if(st.solved&&moves>0){
+    const diff=moves-puzzle.par, tag=diff<=0?'⚡ PERFECT PAR':diff<=3?'🟢 CLEAN ROUTE':'🔵 CIRCUIT LOCKED';
+    const rows=[];for(let r=0;r<puzzle.size;r++){let line='';for(let c=0;c<puzzle.size;c++){const i=r*puzzle.size+c,t=puzzle.tiles[i];line+=t.isSource?'⚡':t.isTarget?(st.pow.has(i)?'🟢':'🔴'):t.kind==='empty'?'⬛':(st.pow.has(i)?'🟦':'⬜');}rows.push(line);}
+    shareStr=`Signal Circuit #${puzzle.num} (${puzzle.dateKey}) — ${tag}\nMoves: ${moves} (Par ${puzzle.par})\n\n`+rows.join('\n');
+    document.getElementById('banner').textContent=diff<=0?'Perfect Par! Circuit fully energized!':'Circuit complete! Copy your spoiler-free grid below.';
+    document.getElementById('share').textContent=shareStr;
+    document.getElementById('share').style.display='block';
+    document.getElementById('btnCopy').style.display='inline-block';
+  }
+}
+document.getElementById('btnReset').onclick=()=>load(curKey);
+document.getElementById('btnPrev').onclick=()=>load(shiftKey(curKey,-1));
+document.getElementById('btnToday').onclick=()=>load(utcKey());
+document.getElementById('btnCopy').onclick=()=>{navigator.clipboard?.writeText(shareStr);document.getElementById('banner').textContent='Copied emoji grid to clipboard!';};
+load(curKey);
+</script>
+</body>
+</html>
